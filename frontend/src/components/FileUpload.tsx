@@ -37,7 +37,7 @@ import type { MenuProps } from 'antd';
 const { Text } = Typography;
 
 interface FileUploadProps {
-  entityType: 'student' | 'teacher';
+  entityType: 'student' | 'teacher' | 'class';
   entityId: number;
   files: FileItem[];
   onRefresh: () => void;

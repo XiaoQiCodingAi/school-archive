@@ -3,17 +3,15 @@ import {
   Table,
   Button,
   Modal,
-  Transfer,
+  Checkbox,
   message,
   Tag,
   Space,
-  Switch,
-  Popconfirm,
   Card,
 } from 'antd';
-import { SettingOutlined, DeleteOutlined } from '@ant-design/icons';
+import { SettingOutlined } from '@ant-design/icons';
 import { permissionsService } from '../services/permissions.service';
-import type { TeacherWithPermissions, TeacherPermissionItem } from '../services/permissions.service';
+import type { TeacherWithPermissions } from '../services/permissions.service';
 import { classesService } from '../services/classes.service';
 
 const TeacherPermissions: React.FC = () => {
@@ -23,8 +21,6 @@ const TeacherPermissions: React.FC = () => {
   const [modalVisible, setModalVisible] = useState(false);
   const [currentTeacher, setCurrentTeacher] = useState<TeacherWithPermissions | null>(null);
   const [selectedClassIds, setSelectedClassIds] = useState<number[]>([]);
-  const [detailVisible, setDetailVisible] = useState(false);
-  const [currentPermissions, setCurrentPermissions] = useState<TeacherPermissionItem[]>([]);
 
   useEffect(() => {
     loadData();
@@ -47,8 +43,8 @@ const TeacherPermissions: React.FC = () => {
     try {
       const result = await classesService.getAllSimple();
       setClasses(result);
-    } catch (error) {
-      console.error('加载班级失败');
+    } catch (error: any) {
+      console.error('加载班级失败:', error);
     }
   };
 
@@ -56,17 +52,6 @@ const TeacherPermissions: React.FC = () => {
     setCurrentTeacher(teacher);
     setSelectedClassIds(teacher.permissions.map(p => p.classId));
     setModalVisible(true);
-  };
-
-  const handleViewDetail = async (teacher: TeacherWithPermissions) => {
-    try {
-      const result = await permissionsService.getTeacherPermissions(teacher.id);
-      setCurrentPermissions(result);
-      setCurrentTeacher(teacher);
-      setDetailVisible(true);
-    } catch (error: any) {
-      message.error('加载权限详情失败');
-    }
   };
 
   const handleSave = async () => {
@@ -80,44 +65,26 @@ const TeacherPermissions: React.FC = () => {
       );
       message.success('配置成功');
       setModalVisible(false);
+      setCurrentTeacher(null);
+      setSelectedClassIds([]);
       loadData();
     } catch (error: any) {
       message.error(error.response?.data?.message || '配置失败');
     }
   };
 
-  const handleUpdatePermission = async (
-    permissionId: number,
-    field: 'canView' | 'canEdit' | 'canDelete',
-    value: boolean,
-  ) => {
-    try {
-      await permissionsService.updatePermission(permissionId, { [field]: value });
-      message.success('更新成功');
-      // 刷新详情
-      if (currentTeacher) {
-        const result = await permissionsService.getTeacherPermissions(currentTeacher.id);
-        setCurrentPermissions(result);
-      }
-      loadData();
-    } catch (error: any) {
-      message.error('更新失败');
-    }
+  const handleModalClose = () => {
+    setModalVisible(false);
+    setCurrentTeacher(null);
+    setSelectedClassIds([]);
   };
 
-  const handleRemovePermission = async (permissionId: number) => {
-    try {
-      await permissionsService.removePermission(permissionId);
-      message.success('删除成功');
-      // 刷新详情
-      if (currentTeacher) {
-        const result = await permissionsService.getTeacherPermissions(currentTeacher.id);
-        setCurrentPermissions(result);
-      }
-      loadData();
-    } catch (error: any) {
-      message.error('删除失败');
-    }
+  const toggleClass = (classId: number) => {
+    setSelectedClassIds(prev => 
+      prev.includes(classId)
+        ? prev.filter(id => id !== classId)
+        : [...prev, classId]
+    );
   };
 
   const columns = [
@@ -134,24 +101,16 @@ const TeacherPermissions: React.FC = () => {
       width: 120,
     },
     {
-      title: '可访问班级数',
-      key: 'classCount',
-      width: 120,
-      render: (_: any, record: TeacherWithPermissions) => (
-        <Tag color="blue">{record.permissions.length} 个班级</Tag>
-      ),
-    },
-    {
-      title: '班级列表',
+      title: '已授权班级',
       key: 'classes',
-      ellipsis: true,
       render: (_: any, record: TeacherWithPermissions) => (
         <Space wrap>
-          {record.permissions.slice(0, 5).map((p, index) => (
-            <Tag key={index}>{p.className}</Tag>
-          ))}
-          {record.permissions.length > 5 && (
-            <Tag>+{record.permissions.length - 5}</Tag>
+          {record.permissions.length === 0 ? (
+            <Tag>未配置</Tag>
+          ) : (
+            record.permissions.map((p, index) => (
+              <Tag key={index} color="blue">{p.className}</Tag>
+            ))
           )}
         </Space>
       ),
@@ -159,33 +118,19 @@ const TeacherPermissions: React.FC = () => {
     {
       title: '操作',
       key: 'action',
-      width: 200,
+      width: 120,
       render: (_: any, record: TeacherWithPermissions) => (
-        <Space>
-          <Button
-            type="link"
-            size="small"
-            onClick={() => handleViewDetail(record)}
-          >
-            查看详情
-          </Button>
-          <Button
-            type="link"
-            size="small"
-            icon={<SettingOutlined />}
-            onClick={() => handleConfig(record)}
-          >
-            配置权限
-          </Button>
-        </Space>
+        <Button
+          type="link"
+          size="small"
+          icon={<SettingOutlined />}
+          onClick={() => handleConfig(record)}
+        >
+          配置权限
+        </Button>
       ),
     },
   ];
-
-  const transferDataSource = classes.map((c) => ({
-    key: c.id.toString(),
-    title: c.name,
-  }));
 
   return (
     <div>
@@ -210,109 +155,53 @@ const TeacherPermissions: React.FC = () => {
         title={`配置权限 - ${currentTeacher?.name}`}
         open={modalVisible}
         onOk={handleSave}
-        onCancel={() => setModalVisible(false)}
+        onCancel={handleModalClose}
         okText="保存"
         cancelText="取消"
-        width={700}
+        width={500}
       >
         <div style={{ marginBottom: 16 }}>
-          <p style={{ color: '#8c8c8c' }}>
-            选择该教师可以访问的班级：
+          <p style={{ color: '#8c8c8c', marginBottom: 12 }}>
+            勾选该教师可以访问的班级：
           </p>
-        </div>
-        <Transfer
-          dataSource={transferDataSource}
-          titles={['可选班级', '已授权班级']}
-          targetKeys={selectedClassIds.map(String)}
-          onChange={(keys) => setSelectedClassIds(keys.map(Number))}
-          render={(item) => item.title}
-          listStyle={{ width: 280, height: 400 }}
-          showSearch
-          filterOption={(input, item) =>
-            item.title.toLowerCase().includes(input.toLowerCase())
-          }
-        />
-      </Modal>
-
-      <Modal
-        title={`权限详情 - ${currentTeacher?.name}`}
-        open={detailVisible}
-        onCancel={() => setDetailVisible(false)}
-        footer={null}
-        width={800}
-      >
-        <Table
-          dataSource={currentPermissions}
-          rowKey="id"
-          pagination={false}
-          columns={[
-            {
-              title: '班级',
-              dataIndex: 'className',
-              key: 'className',
-            },
-            {
-              title: '查看',
-              dataIndex: 'canView',
-              key: 'canView',
-              width: 80,
-              render: (value: boolean, record: TeacherPermissionItem) => (
-                <Switch
-                  checked={value}
-                  size="small"
-                  onChange={(checked) => handleUpdatePermission(record.id, 'canView', checked)}
-                />
-              ),
-            },
-            {
-              title: '编辑',
-              dataIndex: 'canEdit',
-              key: 'canEdit',
-              width: 80,
-              render: (value: boolean, record: TeacherPermissionItem) => (
-                <Switch
-                  checked={value}
-                  size="small"
-                  onChange={(checked) => handleUpdatePermission(record.id, 'canEdit', checked)}
-                />
-              ),
-            },
-            {
-              title: '删除',
-              dataIndex: 'canDelete',
-              key: 'canDelete',
-              width: 80,
-              render: (value: boolean, record: TeacherPermissionItem) => (
-                <Switch
-                  checked={value}
-                  size="small"
-                  onChange={(checked) => handleUpdatePermission(record.id, 'canDelete', checked)}
-                />
-              ),
-            },
-            {
-              title: '授权人',
-              dataIndex: 'grantedBy',
-              key: 'grantedBy',
-              width: 100,
-            },
-            {
-              title: '操作',
-              key: 'action',
-              width: 80,
-              render: (_: any, record: TeacherPermissionItem) => (
-                <Popconfirm
-                  title="确定要删除此权限吗？"
-                  onConfirm={() => handleRemovePermission(record.id)}
-                  okText="确定"
-                  cancelText="取消"
+          <div style={{ 
+            border: '1px solid #d9d9d9', 
+            borderRadius: 6, 
+            padding: 12,
+            maxHeight: 400,
+            overflowY: 'auto'
+          }}>
+            {classes.map(cls => {
+              const isChecked = selectedClassIds.includes(cls.id);
+              return (
+                <div 
+                  key={cls.id} 
+                  style={{ 
+                    padding: '8px 12px',
+                    marginBottom: 4,
+                    borderRadius: 4,
+                    cursor: 'pointer',
+                    transition: 'background 0.2s',
+                    backgroundColor: isChecked ? '#e6f7ff' : 'transparent',
+                  }}
+                  onClick={() => {
+                    console.log('点击班级:', cls.id, cls.name, '当前状态:', isChecked);
+                    toggleClass(cls.id);
+                  }}
                 >
-                  <Button type="link" size="small" danger icon={<DeleteOutlined />} />
-                </Popconfirm>
-              ),
-            },
-          ]}
-        />
+                  <Checkbox 
+                    checked={isChecked}
+                  >
+                    {cls.name}
+                  </Checkbox>
+                </div>
+              );
+            })}
+          </div>
+          <div style={{ marginTop: 12, color: '#8c8c8c' }}>
+            已选择 {selectedClassIds.length} 个班级
+          </div>
+        </div>
       </Modal>
     </div>
   );

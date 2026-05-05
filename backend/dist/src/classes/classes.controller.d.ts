@@ -11,7 +11,7 @@ export declare class ClassesController {
         total: number;
     }>;
     getAll(req: any): Promise<import("../entities").Class[]>;
-    findOne(id: number): Promise<import("../entities").Class>;
+    findOne(id: number, req: any): Promise<import("../entities").Class>;
     update(id: number, updateClassDto: UpdateClassDto): Promise<import("../entities").Class>;
     remove(id: number): Promise<void>;
 }

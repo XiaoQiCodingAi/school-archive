@@ -9,7 +9,6 @@ import {
   Switch,
   message,
   Popconfirm,
-  Tag,
   InputNumber,
 } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, EyeOutlined } from '@ant-design/icons';
@@ -25,7 +24,7 @@ interface Class {
   year: number;
   description: string;
   isActive: boolean;
-  studentCount: number;
+  studentCount?: number;
   createdAt: string;
 }
 
@@ -41,6 +40,13 @@ const Classes: React.FC = () => {
   const [editingClass, setEditingClass] = useState<Class | null>(null);
   const [form] = Form.useForm();
 
+  // 获取当前用户
+  const userStr = sessionStorage.getItem('user');
+  const user = userStr ? JSON.parse(userStr) : null;
+  const isAdmin = user?.role === 'admin';
+  const isLeader = user?.role === 'leader';
+  const canManage = isAdmin || isLeader;
+
   useEffect(() => {
     loadData();
   }, [page, pageSize, keyword]);
@@ -48,13 +54,27 @@ const Classes: React.FC = () => {
   const loadData = async () => {
     try {
       setLoading(true);
-      const result = await classesService.getAll({
-        page,
-        pageSize,
-        keyword: keyword || undefined,
-      });
-      setData(result.data);
-      setTotal(result.total);
+      
+      // 教师使用 /classes/all 接口，管理员/领导使用分页接口
+      if (user?.role === 'teacher') {
+        const result = await classesService.getAllSimple();
+        // 过滤关键字
+        const filtered = keyword 
+          ? result.filter((c: Class) => 
+              c.name.includes(keyword) || (c.grade && c.grade.includes(keyword))
+            )
+          : result;
+        setData(filtered);
+        setTotal(filtered.length);
+      } else {
+        const result = await classesService.getAll({
+          page,
+          pageSize,
+          keyword: keyword || undefined,
+        });
+        setData(result.data);
+        setTotal(result.total);
+      }
     } catch (error: any) {
       message.error('加载数据失败');
     } finally {
@@ -113,6 +133,23 @@ const Classes: React.FC = () => {
       width: 200,
     },
     {
+      title: '年级',
+      dataIndex: 'grade',
+      key: 'grade',
+      width: 100,
+    },
+    {
+      title: '状态',
+      dataIndex: 'isActive',
+      key: 'isActive',
+      width: 80,
+      render: (isActive: boolean) => (
+        <span style={{ color: isActive ? '#52c41a' : '#ff4d4f' }}>
+          {isActive ? '启用' : '停用'}
+        </span>
+      ),
+    },
+    {
       title: '操作',
       key: 'action',
       width: 180,
@@ -126,24 +163,30 @@ const Classes: React.FC = () => {
           >
             查看
           </Button>
-          <Button
-            type="link"
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => handleEdit(record)}
-          >
-            编辑
-          </Button>
-          <Popconfirm
-            title="确定要删除此班级吗？"
-            onConfirm={() => handleDelete(record.id)}
-            okText="确定"
-            cancelText="取消"
-          >
-            <Button type="link" size="small" danger icon={<DeleteOutlined />}>
-              删除
-            </Button>
-          </Popconfirm>
+          {canManage && (
+            <>
+              <Button
+                type="link"
+                size="small"
+                icon={<EditOutlined />}
+                onClick={() => handleEdit(record)}
+              >
+                编辑
+              </Button>
+              {isAdmin && (
+                <Popconfirm
+                  title="确定要删除此班级吗？"
+                  onConfirm={() => handleDelete(record.id)}
+                  okText="确定"
+                  cancelText="取消"
+                >
+                  <Button type="link" size="small" danger icon={<DeleteOutlined />}>
+                    删除
+                  </Button>
+                </Popconfirm>
+              )}
+            </>
+          )}
         </Space>
       ),
     },
@@ -160,9 +203,11 @@ const Classes: React.FC = () => {
           style={{ width: 300 }}
           enterButton
         />
-        <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-          添加班级
-        </Button>
+        {isAdmin && (
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+            添加班级
+          </Button>
+        )}
       </div>
 
       <Table

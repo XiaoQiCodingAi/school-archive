@@ -29,6 +29,6 @@ export const usersService = {
   updatePassword: (id: number, oldPassword: string, newPassword: string) =>
     api.put(`/users/${id}/password`, { oldPassword, newPassword }),
 
-  resetPassword: (id: number, newPassword: string) =>
-    api.put(`/users/${id}/reset-password`, { newPassword }),
+  resetPassword: (id: number) =>
+    api.put(`/users/${id}/reset-password`, {}),
 };

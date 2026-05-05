@@ -7,5 +7,6 @@ export default defineConfig({
   server: {
     port: 8080,
     host: true,
+    allowedHosts: ['xiaoqicoding.com', 'localhost', '43.163.240.232'],
   },
 })

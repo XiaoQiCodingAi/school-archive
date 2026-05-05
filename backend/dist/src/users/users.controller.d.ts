@@ -16,6 +16,6 @@ export declare class UsersController {
         newPassword: string;
     }): Promise<void>;
     resetPassword(id: number, body: {
-        newPassword: string;
+        newPassword?: string;
     }): Promise<void>;
 }

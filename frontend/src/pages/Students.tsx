@@ -56,7 +56,7 @@ const Students: React.FC = () => {
   const [form] = Form.useForm();
 
   // 获取当前用户信息
-  const userStr = localStorage.getItem('user');
+  const userStr = sessionStorage.getItem('user');
   const user = userStr ? JSON.parse(userStr) : null;
   const isAdmin = user?.role === 'admin';
   const isLeader = user?.role === 'leader';

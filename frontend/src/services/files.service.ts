@@ -7,7 +7,7 @@ export interface FileItem {
   mimeType: string;
   size: number;
   type: 'image' | 'document' | 'other';
-  entityType?: 'student' | 'teacher';
+  entityType?: 'student' | 'teacher' | 'class';
   entityId?: number;
   folderId?: number | null;
   description?: string;
@@ -20,7 +20,7 @@ export interface FileItem {
 
 export interface FileUploadParams {
   file: File;
-  entityType?: 'student' | 'teacher';
+  entityType?: 'student' | 'teacher' | 'class';
   entityId?: number;
   folderId?: number;
   description?: string;
@@ -45,14 +45,13 @@ export const filesService = {
       formData.append('description', params.description);
     }
 
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     
     if (!token) {
       throw new Error('未登录，请先登录');
     }
 
-    const baseUrl = `${window.location.protocol}//${window.location.hostname}:3000`;
-    const response = await fetch(`${baseUrl}/files/upload`, {
+    const response = await fetch(`/api/files/upload`, {
       method: 'POST',
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -75,7 +74,7 @@ export const filesService = {
   },
 
   getFilesByEntity: async (
-    entityType: 'student' | 'teacher',
+    entityType: 'student' | 'teacher' | 'class',
     entityId: number,
     folderId?: number | null,
   ): Promise<FileItem[]> => {
@@ -90,7 +89,7 @@ export const filesService = {
     page?: number;
     pageSize?: number;
     type?: 'image' | 'document' | 'other';
-    entityType?: 'student' | 'teacher';
+    entityType?: 'student' | 'teacher' | 'class';
     entityId?: number;
   }): Promise<{ data: FileItem[]; total: number }> => {
     return api.get('/files');
@@ -105,15 +104,13 @@ export const filesService = {
   },
 
   getDownloadUrl: (id: number): string => {
-    const token = localStorage.getItem('token');
-    const baseUrl = `${window.location.protocol}//${window.location.hostname}:3000`;
-    return `${baseUrl}/files/download/${id}?token=${token}`;
+    const token = sessionStorage.getItem('token');
+    return `/api/files/download/${id}?token=${token}`;
   },
 
   getPreviewUrl: (id: number): string => {
-    const token = localStorage.getItem('token');
-    const baseUrl = `${window.location.protocol}//${window.location.hostname}:3000`;
-    return `${baseUrl}/files/preview/${id}?token=${token}`;
+    const token = sessionStorage.getItem('token');
+    return `/api/files/preview/${id}?token=${token}`;
   },
 
   delete: async (id: number): Promise<void> => {

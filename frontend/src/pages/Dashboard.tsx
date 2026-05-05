@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Layout, Menu, Avatar, Dropdown, Button, theme, Drawer } from 'antd';
 import {
   DashboardOutlined,
@@ -34,7 +34,7 @@ const Dashboard: React.FC = () => {
   // 断点：768px 以下为移动端
   const isMobile = window.innerWidth < 768;
 
-  const userStr = localStorage.getItem('user');
+  const userStr = sessionStorage.getItem('user');
   const user = userStr ? JSON.parse(userStr) : null;
 
   const menuItems = [
@@ -44,33 +44,15 @@ const Dashboard: React.FC = () => {
       label: '仪表盘',
     },
     {
-      key: '/dashboard/students',
-      icon: <TeamOutlined />,
-      label: '学生档案',
-    },
-    {
-      key: '/dashboard/teachers',
-      icon: <SolutionOutlined />,
-      label: '教师档案',
+      key: '/dashboard/users',
+      icon: <UserOutlined />,
+      label: '教师管理',
       roles: ['admin', 'leader'],
     },
     {
       key: '/dashboard/classes',
       icon: <BookOutlined />,
       label: '班级管理',
-      roles: ['admin', 'leader'],
-    },
-    {
-      key: '/dashboard/users',
-      icon: <UserOutlined />,
-      label: '用户管理',
-      roles: ['admin'],
-    },
-    {
-      key: '/dashboard/permissions',
-      icon: <SafetyOutlined />,
-      label: '权限配置',
-      roles: ['admin'],
     },
     {
       key: '/dashboard/logs',
@@ -99,8 +81,8 @@ const Dashboard: React.FC = () => {
     } catch (error) {
       console.error('Logout error:', error);
     } finally {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
+      sessionStorage.removeItem('token');
+      sessionStorage.removeItem('user');
       navigate('/login');
     }
   };
@@ -149,7 +131,7 @@ const Dashboard: React.FC = () => {
       icon: <MenuOutlined />,
       label: '更多',
       onClick: () => setDrawerVisible(true),
-    },
+    } as any,
   ]);
 
   return (

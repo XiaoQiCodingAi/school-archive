@@ -33,7 +33,7 @@ export const studentsService = {
   getStats: () => api.get('/students/stats'),
 
   exportPdf: async (id: number, studentName: string): Promise<void> => {
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     const response = await fetch(`http://localhost:3000/students/${id}/export`, {
       headers: {
         Authorization: `Bearer ${token}`,

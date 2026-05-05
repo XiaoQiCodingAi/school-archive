@@ -24,7 +24,7 @@ const ChangePassword: React.FC<ChangePasswordProps> = ({ visible, onCancel }) =>
 
       setLoading(true);
       const apiBaseUrl = `${window.location.protocol}//${window.location.hostname}:3000`;
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       
       await axios.post(
         `${apiBaseUrl}/auth/change-password`,
@@ -44,8 +44,8 @@ const ChangePassword: React.FC<ChangePasswordProps> = ({ visible, onCancel }) =>
       onCancel();
       
       // 清除登录状态并跳转到登录页面
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
+      sessionStorage.removeItem('token');
+      sessionStorage.removeItem('user');
       navigate('/login');
     } catch (error: any) {
       message.error(error.response?.data?.message || '密码修改失败');

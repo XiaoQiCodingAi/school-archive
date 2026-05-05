@@ -10,10 +10,14 @@ import {
   message,
   Popconfirm,
   DatePicker,
+  Checkbox,
+  Tag,
 } from 'antd';
-import { PlusOutlined, EditOutlined, DeleteOutlined, EyeOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, DeleteOutlined, EyeOutlined, SettingOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { teachersService } from '../services/teachers.service';
+import { permissionsService } from '../services/permissions.service';
+import { classesService } from '../services/classes.service';
 
 const { Option } = Select;
 const { TextArea } = Input;
@@ -47,6 +51,17 @@ const Teachers: React.FC = () => {
   const [modalVisible, setModalVisible] = useState(false);
   const [editingTeacher, setEditingTeacher] = useState<Teacher | null>(null);
   const [form] = Form.useForm();
+
+  // 权限配置相关状态
+  const [permModalVisible, setPermModalVisible] = useState(false);
+  const [permTeacher, setPermTeacher] = useState<Teacher | null>(null);
+  const [classes, setClasses] = useState<{ id: number; name: string }[]>([]);
+  const [selectedClassIds, setSelectedClassIds] = useState<number[]>([]);
+
+  // 获取当前用户
+  const userStr = sessionStorage.getItem('user');
+  const currentUser = userStr ? JSON.parse(userStr) : null;
+  const isAdmin = currentUser?.role === 'admin';
 
   useEffect(() => {
     loadData();
@@ -104,6 +119,46 @@ const Teachers: React.FC = () => {
     }
   };
 
+  // 权限配置相关函数
+  const handleConfigPerm = async (teacher: Teacher) => {
+    if (!teacher.user?.id) {
+      message.error('该教师没有关联用户账号');
+      return;
+    }
+    setPermTeacher(teacher);
+    // 加载班级列表
+    const classList = await classesService.getAllSimple();
+    setClasses(classList);
+    // 加载该教师已有的权限
+    const perms = await permissionsService.getTeacherPermissions(teacher.user.id);
+    setSelectedClassIds(perms.map((p: any) => p.classId));
+    setPermModalVisible(true);
+  };
+
+  const handleSavePerm = async () => {
+    if (!permTeacher?.user?.id) return;
+    try {
+      await permissionsService.setTeacherPermissions(
+        permTeacher.user.id,
+        selectedClassIds,
+        { canView: true, canEdit: false, canDelete: false },
+      );
+      message.success('权限配置成功');
+      setPermModalVisible(false);
+      setPermTeacher(null);
+    } catch (error: any) {
+      message.error(error.message || '配置失败');
+    }
+  };
+
+  const toggleClass = (classId: number) => {
+    setSelectedClassIds(prev =>
+      prev.includes(classId)
+        ? prev.filter(id => id !== classId)
+        : [...prev, classId]
+    );
+  };
+
   const handleSubmit = async () => {
     try {
       const values = await form.validateFields();
@@ -142,7 +197,7 @@ const Teachers: React.FC = () => {
     {
       title: '操作',
       key: 'action',
-      width: 180,
+      width: 250,
       render: (_: any, record: Teacher) => (
         <Space>
           <Button
@@ -161,6 +216,16 @@ const Teachers: React.FC = () => {
           >
             编辑
           </Button>
+          {isAdmin && (
+            <Button
+              type="link"
+              size="small"
+              icon={<SettingOutlined />}
+              onClick={() => handleConfigPerm(record)}
+            >
+              权限
+            </Button>
+          )}
           <Popconfirm
             title="确定要删除此教师吗？"
             onConfirm={() => handleDelete(record.id)}
@@ -284,6 +349,58 @@ const Teachers: React.FC = () => {
             <TextArea rows={3} placeholder="请输入备注" />
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* 权限配置 Modal */}
+      <Modal
+        title={`配置权限 - ${permTeacher?.name || ''}`}
+        open={permModalVisible}
+        onOk={handleSavePerm}
+        onCancel={() => {
+          setPermModalVisible(false);
+          setPermTeacher(null);
+        }}
+        okText="保存"
+        cancelText="取消"
+        width={500}
+      >
+        <div style={{ marginBottom: 16 }}>
+          <p style={{ color: '#8c8c8c', marginBottom: 12 }}>
+            勾选该教师可以访问的班级：
+          </p>
+          <div style={{
+            border: '1px solid #d9d9d9',
+            borderRadius: 6,
+            padding: 12,
+            maxHeight: 400,
+            overflowY: 'auto'
+          }}>
+            {classes.map(cls => {
+              const isChecked = selectedClassIds.includes(cls.id);
+              return (
+                <div
+                  key={cls.id}
+                  style={{
+                    padding: '8px 12px',
+                    marginBottom: 4,
+                    borderRadius: 4,
+                    cursor: 'pointer',
+                    transition: 'background 0.2s',
+                    backgroundColor: isChecked ? '#e6f7ff' : 'transparent',
+                  }}
+                  onClick={() => toggleClass(cls.id)}
+                >
+                  <Checkbox checked={isChecked}>
+                    {cls.name}
+                  </Checkbox>
+                </div>
+              );
+            })}
+          </div>
+          <div style={{ marginTop: 12, color: '#8c8c8c' }}>
+            已选择 {selectedClassIds.length} 个班级
+          </div>
+        </div>
       </Modal>
     </div>
   );

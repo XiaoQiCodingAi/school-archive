@@ -2,7 +2,7 @@ import React from 'react';
 import { Form, Input, Button, Card, message } from 'antd';
 import { UserOutlined, LockOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { authService } from '../services/auth.service';
 import './Login.css';
 
 interface LoginForm {
@@ -16,15 +16,14 @@ const Login: React.FC = () => {
 
   const onFinish = async (values: LoginForm) => {
     try {
-      const apiBaseUrl = `${window.location.protocol}//${window.location.hostname}:3000`;
-      const response = await axios.post(`${apiBaseUrl}/auth/login`, values);
-      if (response.data.success) {
+      const response = await authService.login(values.username, values.password);
+      if (response.success) {
         message.success('登录成功！');
-        localStorage.setItem('token', response.data.token);
-        localStorage.setItem('user', JSON.stringify(response.data.user));
+        sessionStorage.setItem('token', response.token);
+        sessionStorage.setItem('user', JSON.stringify(response.user));
         navigate('/dashboard');
       } else {
-        message.error(response.data.message || '登录失败');
+        message.error(response.message || '登录失败');
       }
     } catch (error: any) {
       message.error(error.response?.data?.message || '登录失败，请检查网络连接');

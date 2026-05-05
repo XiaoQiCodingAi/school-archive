@@ -10,6 +10,7 @@ import {
   ParseIntPipe,
   UseGuards,
   Request,
+  ForbiddenException,
 } from '@nestjs/common';
 import { ClassesService, CreateClassDto, UpdateClassDto } from './classes.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -79,10 +80,29 @@ export class ClassesController {
   }
 
   @Get(':id')
-  @UseGuards(RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.LEADER)
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.classesService.findOne(id);
+  async findOne(@Param('id', ParseIntPipe) id: number, @Request() req: any) {
+    const user = req.user;
+    
+    // 管理员和领导可以查看所有班级
+    if (user.role === UserRole.ADMIN || user.role === UserRole.LEADER) {
+      return this.classesService.findOne(id);
+    }
+    
+    // 教师只能查看有权限的班级
+    if (user.role === UserRole.TEACHER) {
+      const permission = await this.permissionRepository.findOne({
+        where: { teacherId: user.userId, classId: id, canView: true },
+        relations: ['class'],
+      });
+      
+      if (!permission || !permission.class) {
+        throw new ForbiddenException('您没有权限查看此班级');
+      }
+      
+      return permission.class;
+    }
+    
+    throw new ForbiddenException('您没有权限查看此班级');
   }
 
   @Put(':id')

@@ -52,8 +52,22 @@ let ClassesController = class ClassesController {
         }
         return [];
     }
-    findOne(id) {
-        return this.classesService.findOne(id);
+    async findOne(id, req) {
+        const user = req.user;
+        if (user.role === user_entity_1.UserRole.ADMIN || user.role === user_entity_1.UserRole.LEADER) {
+            return this.classesService.findOne(id);
+        }
+        if (user.role === user_entity_1.UserRole.TEACHER) {
+            const permission = await this.permissionRepository.findOne({
+                where: { teacherId: user.userId, classId: id, canView: true },
+                relations: ['class'],
+            });
+            if (!permission || !permission.class) {
+                throw new common_1.ForbiddenException('您没有权限查看此班级');
+            }
+            return permission.class;
+        }
+        throw new common_1.ForbiddenException('您没有权限查看此班级');
     }
     update(id, updateClassDto) {
         return this.classesService.update(id, updateClassDto);
@@ -93,12 +107,11 @@ __decorate([
 ], ClassesController.prototype, "getAll", null);
 __decorate([
     (0, common_1.Get)(':id'),
-    (0, common_1.UseGuards)(roles_guard_1.RolesGuard),
-    (0, roles_decorator_1.Roles)(user_entity_1.UserRole.ADMIN, user_entity_1.UserRole.LEADER),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
+    __param(1, (0, common_1.Request)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Number]),
-    __metadata("design:returntype", void 0)
+    __metadata("design:paramtypes", [Number, Object]),
+    __metadata("design:returntype", Promise)
 ], ClassesController.prototype, "findOne", null);
 __decorate([
     (0, common_1.Put)(':id'),

@@ -4,7 +4,7 @@ export interface Folder {
   id: number;
   name: string;
   parentId: number | null;
-  entityType: 'student' | 'teacher';
+  entityType: 'student' | 'teacher' | 'class';
   entityId: number;
   createdAt: string;
   children?: Folder[];
@@ -13,18 +13,18 @@ export interface Folder {
 export const foldersService = {
   create: async (params: {
     name: string;
-    entityType: 'student' | 'teacher';
+    entityType: 'student' | 'teacher' | 'class';
     entityId: number;
     parentId?: number;
   }): Promise<Folder> => {
     return api.post('/folders', params);
   },
 
-  getAll: async (entityType: 'student' | 'teacher', entityId: number): Promise<Folder[]> => {
+  getAll: async (entityType: 'student' | 'teacher' | 'class', entityId: number): Promise<Folder[]> => {
     return api.get(`/folders?entityType=${entityType}&entityId=${entityId}`);
   },
 
-  getTree: async (entityType: 'student' | 'teacher', entityId: number): Promise<Folder[]> => {
+  getTree: async (entityType: 'student' | 'teacher' | 'class', entityId: number): Promise<Folder[]> => {
     return api.get(`/folders/tree?entityType=${entityType}&entityId=${entityId}`);
   },
 

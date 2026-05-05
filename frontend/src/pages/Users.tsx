@@ -7,13 +7,16 @@ import {
   Form,
   Input,
   Select,
-  Switch,
   message,
   Popconfirm,
   Tag,
+  Checkbox,
 } from 'antd';
-import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, DeleteOutlined, SettingOutlined, EyeOutlined } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
 import { usersService } from '../services/users.service';
+import { permissionsService } from '../services/permissions.service';
+import { classesService } from '../services/classes.service';
 
 const { Option } = Select;
 
@@ -28,20 +31,39 @@ interface User {
   createdAt: string;
 }
 
+const roleLabels: Record<string, { label: string; color: string }> = {
+  admin: { label: '管理员', color: 'red' },
+  leader: { label: '领导', color: 'orange' },
+  teacher: { label: '教师', color: 'blue' },
+};
+
 const Users: React.FC = () => {
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<User[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [keyword, setKeyword] = useState('');
+  const [roleFilter, setRoleFilter] = useState<string | undefined>();
   const [modalVisible, setModalVisible] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [form] = Form.useForm();
 
+  // 权限配置相关状态
+  const [permModalVisible, setPermModalVisible] = useState(false);
+  const [permUser, setPermUser] = useState<User | null>(null);
+  const [classes, setClasses] = useState<{ id: number; name: string }[]>([]);
+  const [selectedClassIds, setSelectedClassIds] = useState<number[]>([]);
+
+  // 获取当前用户
+  const userStr = sessionStorage.getItem('user');
+  const currentUser = userStr ? JSON.parse(userStr) : null;
+  const isAdmin = currentUser?.role === 'admin';
+
   useEffect(() => {
     loadData();
-  }, [page, pageSize, keyword]);
+  }, [page, pageSize, keyword, roleFilter]);
 
   const loadData = async () => {
     try {
@@ -50,8 +72,18 @@ const Users: React.FC = () => {
         page,
         pageSize,
         keyword: keyword || undefined,
+        role: roleFilter,
       });
-      setData(result.data);
+      
+      // 按角色排序：admin > leader > teacher
+      const roleOrder = { admin: 0, leader: 1, teacher: 2 };
+      const sortedData = (result.data || []).sort((a: User, b: User) => {
+        const orderA = roleOrder[a.role] ?? 99;
+        const orderB = roleOrder[b.role] ?? 99;
+        return orderA - orderB;
+      });
+      
+      setData(sortedData);
       setTotal(result.total);
     } catch (error: any) {
       message.error('加载数据失败');
@@ -72,10 +104,7 @@ const Users: React.FC = () => {
 
   const handleEdit = (record: User) => {
     setEditingUser(record);
-    form.setFieldsValue({
-      ...record,
-      password: undefined,
-    });
+    form.setFieldsValue(record);
     setModalVisible(true);
   };
 
@@ -106,81 +135,124 @@ const Users: React.FC = () => {
     }
   };
 
+  // 权限配置相关函数
+  const handleConfigPerm = async (user: User) => {
+    if (user.role !== 'teacher') {
+      message.info('只有教师角色需要配置班级权限');
+      return;
+    }
+    setPermUser(user);
+    // 加载班级列表
+    const classList = await classesService.getAllSimple();
+    setClasses(classList);
+    // 加载该教师已有的权限
+    const perms = await permissionsService.getTeacherPermissions(user.id);
+    setSelectedClassIds(perms.map((p: any) => p.classId));
+    setPermModalVisible(true);
+  };
+
+  const handleSavePerm = async () => {
+    if (!permUser) return;
+    try {
+      await permissionsService.setTeacherPermissions(
+        permUser.id,
+        selectedClassIds,
+        { canView: true, canEdit: false, canDelete: false },
+      );
+      message.success('权限配置成功');
+      setPermModalVisible(false);
+      setPermUser(null);
+    } catch (error: any) {
+      message.error(error.message || '配置失败');
+    }
+  };
+
+  const toggleClass = (classId: number) => {
+    setSelectedClassIds(prev =>
+      prev.includes(classId)
+        ? prev.filter(id => id !== classId)
+        : [...prev, classId]
+    );
+  };
+
+  const handleView = (user: User) => {
+    navigate(`/dashboard/users/${user.id}`);
+  };
+
   const columns = [
-    {
-      title: 'ID',
-      dataIndex: 'id',
-      key: 'id',
-      width: 80,
-    },
     {
       title: '用户名',
       dataIndex: 'username',
       key: 'username',
+      width: 120,
     },
     {
       title: '姓名',
       dataIndex: 'name',
       key: 'name',
+      width: 120,
     },
     {
       title: '角色',
       dataIndex: 'role',
       key: 'role',
+      width: 100,
       render: (role: string) => {
-        const roleMap: Record<string, { color: string; text: string }> = {
-          admin: { color: 'red', text: '管理员' },
-          leader: { color: 'blue', text: '领导' },
-          teacher: { color: 'green', text: '教师' },
-        };
-        const config = roleMap[role] || { color: 'default', text: role };
-        return <Tag color={config.color}>{config.text}</Tag>;
+        const info = roleLabels[role] || { label: role, color: 'default' };
+        return <Tag color={info.color}>{info.label}</Tag>;
       },
     },
     {
       title: '电话',
       dataIndex: 'phone',
       key: 'phone',
+      width: 120,
     },
     {
       title: '状态',
       dataIndex: 'isActive',
       key: 'isActive',
+      width: 80,
       render: (isActive: boolean) => (
         <Tag color={isActive ? 'success' : 'error'}>
-          {isActive ? '启用' : '禁用'}
+          {isActive ? '启用' : '停用'}
         </Tag>
       ),
     },
     {
-      title: '创建时间',
-      dataIndex: 'createdAt',
-      key: 'createdAt',
-      render: (date: string) => new Date(date).toLocaleString(),
-    },
-    {
       title: '操作',
       key: 'action',
-      width: 150,
+      width: 200,
       render: (_: any, record: User) => (
         <Space>
           <Button
             type="link"
+            size="small"
+            icon={<EyeOutlined />}
+            onClick={() => handleView(record)}
+          >
+            查看
+          </Button>
+          <Button
+            type="link"
+            size="small"
             icon={<EditOutlined />}
             onClick={() => handleEdit(record)}
           >
             编辑
           </Button>
-          <Popconfirm
-            title="确定要删除此用户吗？"
-            onConfirm={() => handleDelete(record.id)}
-            okText="确定"
-            cancelText="取消"
-          >
-            <Button type="link" danger icon={<DeleteOutlined />}>
-              删除
-            </Button>
-          </Popconfirm>
+          {isAdmin && (
+            <Popconfirm
+              title="确定要删除此用户吗？"
+              onConfirm={() => handleDelete(record.id)}
+              okText="确定"
+              cancelText="取消"
+            >
+              <Button type="link" size="small" danger icon={<DeleteOutlined />}>
+                删除
+              </Button>
+            </Popconfirm>
+          )}
         </Space>
       ),
     },
@@ -188,18 +260,34 @@ const Users: React.FC = () => {
 
   return (
     <div>
-      <div style={{ marginBottom: 16, display: 'flex', gap: 16 }}>
+      <div style={{ marginBottom: 16, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
         <Input.Search
-          placeholder="搜索用户名、姓名或电话"
+          placeholder="搜索用户名或姓名"
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
           onSearch={handleSearch}
-          style={{ width: 300 }}
+          style={{ width: 250 }}
           enterButton
         />
-        <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-          添加用户
+        <Select
+          placeholder="角色筛选"
+          value={roleFilter}
+          onChange={setRoleFilter}
+          allowClear
+          style={{ width: 120 }}
+        >
+          <Option value="admin">管理员</Option>
+          <Option value="leader">领导</Option>
+          <Option value="teacher">教师</Option>
+        </Select>
+        <Button type="primary" onClick={handleSearch}>
+          搜索
         </Button>
+        {isAdmin && (
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
+            添加用户
+          </Button>
+        )}
       </div>
 
       <Table
@@ -227,6 +315,7 @@ const Users: React.FC = () => {
         onCancel={() => setModalVisible(false)}
         okText="确定"
         cancelText="取消"
+        width={500}
       >
         <Form form={form} layout="vertical">
           <Form.Item
@@ -234,18 +323,7 @@ const Users: React.FC = () => {
             label="用户名"
             rules={[{ required: true, message: '请输入用户名' }]}
           >
-            <Input placeholder="请输入用户名" />
-          </Form.Item>
-          <Form.Item
-            name="password"
-            label="密码"
-            rules={
-              editingUser
-                ? []
-                : [{ required: true, message: '请输入密码' }]
-            }
-          >
-            <Input.Password placeholder="请输入密码" />
+            <Input placeholder="请输入用户名" disabled={!!editingUser} />
           </Form.Item>
           <Form.Item
             name="name"
@@ -273,10 +351,62 @@ const Users: React.FC = () => {
           </Form.Item>
           {editingUser && (
             <Form.Item name="isActive" label="状态" valuePropName="checked">
-              <Switch checkedChildren="启用" unCheckedChildren="禁用" />
+              <Checkbox>启用</Checkbox>
             </Form.Item>
           )}
         </Form>
+      </Modal>
+
+      {/* 权限配置 Modal */}
+      <Modal
+        title={`配置权限 - ${permUser?.name || ''}`}
+        open={permModalVisible}
+        onOk={handleSavePerm}
+        onCancel={() => {
+          setPermModalVisible(false);
+          setPermUser(null);
+        }}
+        okText="保存"
+        cancelText="取消"
+        width={500}
+      >
+        <div style={{ marginBottom: 16 }}>
+          <p style={{ color: '#8c8c8c', marginBottom: 12 }}>
+            勾选该教师可以访问的班级：
+          </p>
+          <div style={{
+            border: '1px solid #d9d9d9',
+            borderRadius: 6,
+            padding: 12,
+            maxHeight: 400,
+            overflowY: 'auto'
+          }}>
+            {classes.map(cls => {
+              const isChecked = selectedClassIds.includes(cls.id);
+              return (
+                <div
+                  key={cls.id}
+                  style={{
+                    padding: '8px 12px',
+                    marginBottom: 4,
+                    borderRadius: 4,
+                    cursor: 'pointer',
+                    transition: 'background 0.2s',
+                    backgroundColor: isChecked ? '#e6f7ff' : 'transparent',
+                  }}
+                  onClick={() => toggleClass(cls.id)}
+                >
+                  <Checkbox checked={isChecked}>
+                    {cls.name}
+                  </Checkbox>
+                </div>
+              );
+            })}
+          </div>
+          <div style={{ marginTop: 12, color: '#8c8c8c' }}>
+            已选择 {selectedClassIds.length} 个班级
+          </div>
+        </div>
       </Modal>
     </div>
   );

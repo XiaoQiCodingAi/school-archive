@@ -9,14 +9,24 @@ import {
   Spin,
   message,
   Space,
+  Table,
+  Avatar,
+  Modal,
+  Form,
+  Input,
+  Select,
 } from 'antd';
 import {
   ArrowLeftOutlined,
   EditOutlined,
   FileOutlined,
   TeamOutlined,
+  UserOutlined,
+  EyeOutlined,
+  PlusOutlined,
 } from '@ant-design/icons';
 import { classesService } from '../services/classes.service';
+import { studentsService } from '../services/students.service';
 import { filesService } from '../services/files.service';
 import type { FileItem } from '../services/files.service';
 import FileUpload from '../components/FileUpload';
@@ -33,17 +43,37 @@ interface ClassData {
   updatedAt: string;
 }
 
+interface Student {
+  id: number;
+  studentNo: string;
+  name: string;
+  gender: string;
+  phone: string;
+  parentPhone: string;
+  isActive: boolean;
+  class?: {
+    id: number;
+    name: string;
+  };
+}
+
 const ClassDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [classData, setClassData] = useState<ClassData | null>(null);
   const [files, setFiles] = useState<FileItem[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [studentsLoading, setStudentsLoading] = useState(false);
+  const [addStudentVisible, setAddStudentVisible] = useState(false);
+  const [addStudentLoading, setAddStudentLoading] = useState(false);
+  const [form] = Form.useForm();
 
   useEffect(() => {
     if (id) {
       loadClass();
       loadFiles();
+      loadStudents();
     }
   }, [id]);
 
@@ -68,6 +98,40 @@ const ClassDetail: React.FC = () => {
     }
   };
 
+  const loadStudents = async () => {
+    try {
+      setStudentsLoading(true);
+      const result = await studentsService.getAll({ 
+        classId: parseInt(id!),
+        pageSize: 100 
+      });
+      setStudents(result.data || result);
+    } catch (error) {
+      console.error('加载学生失败');
+    } finally {
+      setStudentsLoading(false);
+    }
+  };
+
+  const handleAddStudent = async (values: any) => {
+    try {
+      setAddStudentLoading(true);
+      await studentsService.create({
+        ...values,
+        classId: parseInt(id!),
+      });
+      message.success('添加成功');
+      setAddStudentVisible(false);
+      form.resetFields();
+      loadStudents();
+      loadClass(); // 刷新班级信息（学生数量）
+    } catch (error: any) {
+      message.error(error.response?.data?.message || '添加失败');
+    } finally {
+      setAddStudentLoading(false);
+    }
+  };
+
   if (loading) {
     return (
       <div style={{ textAlign: 'center', padding: 50 }}>
@@ -80,7 +144,107 @@ const ClassDetail: React.FC = () => {
     return <div>班级不存在</div>;
   }
 
+  const studentColumns = [
+    {
+      title: '学号',
+      dataIndex: 'studentNo',
+      key: 'studentNo',
+      width: 100,
+    },
+    {
+      title: '姓名',
+      dataIndex: 'name',
+      key: 'name',
+      width: 100,
+      render: (name: string) => (
+        <Space>
+          <Avatar size="small" icon={<UserOutlined />} />
+          {name}
+        </Space>
+      ),
+    },
+    {
+      title: '性别',
+      dataIndex: 'gender',
+      key: 'gender',
+      width: 60,
+      render: (gender: string) => (
+        <Tag color={gender === 'male' ? 'blue' : 'pink'}>
+          {gender === 'male' ? '男' : '女'}
+        </Tag>
+      ),
+    },
+    {
+      title: '联系电话',
+      dataIndex: 'phone',
+      key: 'phone',
+      width: 120,
+    },
+    {
+      title: '家长电话',
+      dataIndex: 'parentPhone',
+      key: 'parentPhone',
+      width: 120,
+    },
+    {
+      title: '状态',
+      dataIndex: 'isActive',
+      key: 'isActive',
+      width: 80,
+      render: (isActive: boolean) => (
+        <Tag color={isActive ? 'success' : 'error'}>
+          {isActive ? '在读' : '离校'}
+        </Tag>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'action',
+      width: 80,
+      render: (_: any, record: Student) => (
+        <Button
+          type="link"
+          size="small"
+          icon={<EyeOutlined />}
+          onClick={() => navigate(`/dashboard/students/${record.id}`)}
+        >
+          查看
+        </Button>
+      ),
+    },
+  ];
+
   const tabItems = [
+    {
+      key: 'students',
+      label: (
+        <span>
+          <TeamOutlined />
+          学生列表 ({students.length})
+        </span>
+      ),
+      children: (
+        <div>
+          <div style={{ marginBottom: 16 }}>
+            <Button 
+              type="primary" 
+              icon={<PlusOutlined />}
+              onClick={() => setAddStudentVisible(true)}
+            >
+              添加学生
+            </Button>
+          </div>
+          <Table
+            dataSource={students}
+            columns={studentColumns}
+            rowKey="id"
+            loading={studentsLoading}
+            pagination={{ pageSize: 10 }}
+            size="small"
+          />
+        </div>
+      ),
+    },
     {
       key: 'files',
       label: (
@@ -147,7 +311,6 @@ const ClassDetail: React.FC = () => {
             type="primary"
             icon={<EditOutlined />}
             onClick={() => {
-              // 跳转到班级编辑页面（可以复用 Classes 页面的编辑弹窗逻辑）
               message.info('请在班级列表页面编辑');
             }}
           >
@@ -157,8 +320,68 @@ const ClassDetail: React.FC = () => {
       </div>
 
       <Card title={`${classData.name}${classData.grade ? ` (${classData.grade})` : ''}`}>
-        <Tabs defaultActiveKey="files" items={tabItems} />
+        <Tabs defaultActiveKey="students" items={tabItems} />
       </Card>
+
+      <Modal
+        title="添加学生"
+        open={addStudentVisible}
+        onCancel={() => {
+          setAddStudentVisible(false);
+          form.resetFields();
+        }}
+        onOk={() => form.submit()}
+        confirmLoading={addStudentLoading}
+      >
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={handleAddStudent}
+        >
+          <Form.Item
+            name="studentNo"
+            label="学号"
+            rules={[{ required: true, message: '请输入学号' }]}
+          >
+            <Input placeholder="请输入学号" />
+          </Form.Item>
+          <Form.Item
+            name="name"
+            label="姓名"
+            rules={[{ required: true, message: '请输入姓名' }]}
+          >
+            <Input placeholder="请输入姓名" />
+          </Form.Item>
+          <Form.Item
+            name="gender"
+            label="性别"
+            rules={[{ required: true, message: '请选择性别' }]}
+          >
+            <Select placeholder="请选择性别">
+              <Select.Option value="male">男</Select.Option>
+              <Select.Option value="female">女</Select.Option>
+            </Select>
+          </Form.Item>
+          <Form.Item
+            name="phone"
+            label="联系电话"
+          >
+            <Input placeholder="请输入联系电话" />
+          </Form.Item>
+          <Form.Item
+            name="parentPhone"
+            label="家长电话"
+          >
+            <Input placeholder="请输入家长电话" />
+          </Form.Item>
+          <Form.Item
+            name="address"
+            label="家庭住址"
+          >
+            <Input.TextArea rows={2} placeholder="请输入家庭住址" />
+          </Form.Item>
+        </Form>
+      </Modal>
     </div>
   );
 };

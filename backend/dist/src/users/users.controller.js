@@ -43,7 +43,7 @@ let UsersController = class UsersController {
         return this.usersService.updatePassword(id, body.oldPassword, body.newPassword);
     }
     resetPassword(id, body) {
-        return this.usersService.resetPassword(id, body.newPassword);
+        return this.usersService.resetPassword(id, body.newPassword || '123456');
     }
 };
 exports.UsersController = UsersController;

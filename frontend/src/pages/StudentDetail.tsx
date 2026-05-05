@@ -150,8 +150,8 @@ const StudentDetail: React.FC = () => {
     <div>
       <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <Space>
-          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/dashboard/students')}>
-            返回列表
+          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)}>
+            返回
           </Button>
         </Space>
         <Space>

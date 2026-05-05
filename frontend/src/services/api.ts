@@ -1,7 +1,7 @@
-const API_BASE = `${window.location.protocol}//${window.location.hostname}:3000`;
+const API_BASE = `/api`;
 
 const getHeaders = () => {
-  const token = localStorage.getItem('token');
+  const token = sessionStorage.getItem('token');
   return {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -15,7 +15,10 @@ export const api = {
     });
     if (!response.ok) {
       const error = await response.json().catch(() => ({ message: '请求失败' }));
-      throw new Error(error.message || '请求失败');
+      const errorMsg = Array.isArray(error.message) 
+        ? error.message.join(', ') 
+        : (error.message || '请求失败');
+      throw new Error(errorMsg);
     }
     return response.json();
   },
@@ -28,7 +31,10 @@ export const api = {
     });
     if (!response.ok) {
       const error = await response.json().catch(() => ({ message: '请求失败' }));
-      throw new Error(error.message || '请求失败');
+      const errorMsg = Array.isArray(error.message) 
+        ? error.message.join(', ') 
+        : (error.message || '请求失败');
+      throw new Error(errorMsg);
     }
     return response.json();
   },
@@ -41,7 +47,10 @@ export const api = {
     });
     if (!response.ok) {
       const error = await response.json().catch(() => ({ message: '请求失败' }));
-      throw new Error(error.message || '请求失败');
+      const errorMsg = Array.isArray(error.message) 
+        ? error.message.join(', ') 
+        : (error.message || '请求失败');
+      throw new Error(errorMsg);
     }
     return response.json();
   },
@@ -53,8 +62,13 @@ export const api = {
     });
     if (!response.ok) {
       const error = await response.json().catch(() => ({ message: '请求失败' }));
-      throw new Error(error.message || '请求失败');
+      const errorMsg = Array.isArray(error.message) 
+        ? error.message.join(', ') 
+        : (error.message || '请求失败');
+      throw new Error(errorMsg);
     }
-    return response.json();
+    // 检查是否有响应内容
+    const text = await response.text();
+    return text ? JSON.parse(text) : null;
   },
 };

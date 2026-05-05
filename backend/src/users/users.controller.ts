@@ -78,8 +78,8 @@ export class UsersController {
   @Put(':id/reset-password')
   resetPassword(
     @Param('id', ParseIntPipe) id: number,
-    @Body() body: { newPassword: string },
+    @Body() body: { newPassword?: string },
   ) {
-    return this.usersService.resetPassword(id, body.newPassword);
+    return this.usersService.resetPassword(id, body.newPassword || '123456');
   }
 }

@@ -6,16 +6,13 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Home from './pages/Home';
 import Users from './pages/Users';
+import UserDetail from './pages/UserDetail';
 import Students from './pages/Students';
 import StudentDetail from './pages/StudentDetail';
 import StudentEdit from './pages/StudentEdit';
-import Teachers from './pages/Teachers';
-import TeacherDetail from './pages/TeacherDetail';
-import TeacherEdit from './pages/TeacherEdit';
 import Classes from './pages/Classes';
 import ClassDetail from './pages/ClassDetail';
 import AuditLogs from './pages/AuditLogs';
-import TeacherPermissions from './pages/TeacherPermissions';
 import './App.css';
 
 interface PrivateRouteProps {
@@ -24,8 +21,8 @@ interface PrivateRouteProps {
 }
 
 const PrivateRoute: React.FC<PrivateRouteProps> = ({ children, requiredRoles }) => {
-  const token = localStorage.getItem('token');
-  const userStr = localStorage.getItem('user');
+  const token = sessionStorage.getItem('token');
+  const userStr = sessionStorage.getItem('user');
   const user = userStr ? JSON.parse(userStr) : null;
 
   if (!token) {
@@ -58,13 +55,27 @@ function App() {
             <Route
               path="users"
               element={
-                <PrivateRoute requiredRoles={['admin']}>
+                <PrivateRoute requiredRoles={['admin', 'leader']}>
                   <Users />
                 </PrivateRoute>
               }
             />
-            <Route path="students" element={<Students />} />
-            <Route path="students/:id" element={<StudentDetail />} />
+            <Route
+              path="users/:id"
+              element={
+                <PrivateRoute requiredRoles={['admin', 'leader']}>
+                  <UserDetail />
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="students/:id"
+              element={
+                <PrivateRoute>
+                  <StudentDetail />
+                </PrivateRoute>
+              }
+            />
             <Route
               path="students/edit/:id"
               element={
@@ -74,33 +85,9 @@ function App() {
               }
             />
             <Route
-              path="teachers"
-              element={
-                <PrivateRoute requiredRoles={['admin', 'leader']}>
-                  <Teachers />
-                </PrivateRoute>
-              }
-            />
-            <Route
-              path="teachers/:id"
-              element={
-                <PrivateRoute requiredRoles={['admin', 'leader']}>
-                  <TeacherDetail />
-                </PrivateRoute>
-              }
-            />
-            <Route
-              path="teachers/edit/:id"
-              element={
-                <PrivateRoute requiredRoles={['admin', 'leader']}>
-                  <TeacherEdit />
-                </PrivateRoute>
-              }
-            />
-            <Route
               path="classes"
               element={
-                <PrivateRoute requiredRoles={['admin', 'leader']}>
+                <PrivateRoute>
                   <Classes />
                 </PrivateRoute>
               }
@@ -108,7 +95,7 @@ function App() {
             <Route
               path="classes/:id"
               element={
-                <PrivateRoute requiredRoles={['admin', 'leader']}>
+                <PrivateRoute>
                   <ClassDetail />
                 </PrivateRoute>
               }
@@ -118,14 +105,6 @@ function App() {
               element={
                 <PrivateRoute requiredRoles={['admin']}>
                   <AuditLogs />
-                </PrivateRoute>
-              }
-            />
-            <Route
-              path="permissions"
-              element={
-                <PrivateRoute requiredRoles={['admin']}>
-                  <TeacherPermissions />
                 </PrivateRoute>
               }
             />
